@@ -620,6 +620,52 @@
 				}, options.initialCheckTimeout);
 			}
 		}
+//return address -- 12/8/26 by CC
+	function getReturnRec () {
+		var returnRec = undefined;
+		if (localStorage.rssChatReturnAddress !== undefined) {
+			try {
+				returnRec = JSON.parse (localStorage.rssChatReturnAddress);
+				}
+			catch (err) {
+				}
+			if (returnRec !== undefined) {
+				if (secondsSince (returnRec.when) > appConsts.maxSecsReturnAddress) {
+					forgetReturnRec ();
+					returnRec = undefined;
+					}
+				}
+			}
+		return (returnRec);
+		}
+	function saveReturnRec (returnRec) {
+		localStorage.rssChatReturnAddress = JSON.stringify (returnRec);
+		}
+	function forgetReturnRec () {
+		delete localStorage.rssChatReturnAddress;
+		}
+	function checkReturnAddressParam (params) { //if the url has a return address, remember it
+		if (beginsWith (params.urlForReturn, appConsts.returnAddressPrefix)) {
+			saveReturnRec ({
+				urlForReturn: params.urlForReturn,
+				id: params.id, //undefined means a new post
+				when: new Date (),
+				flEditorOpened: false
+				});
+			}
+		}
+	function returnAfterPublish () { //the theme calls this after a post is published
+		const returnRec = getReturnRec ();
+		if (returnRec !== undefined) {
+			forgetReturnRec (); //the address is good for one trip
+			const separator = (stringContains (returnRec.urlForReturn, "?")) ? "&" : "?";
+			const urlToGoTo = returnRec.urlForReturn + separator + "screenname=" + encodeURIComponent (getScreenname ());
+			flPrefsChanged = false;
+			savePrefs (function () { //the prefs say the draft was published; save them before we leave, or the editor reopens with it on the next visit
+				location.href = urlToGoTo; //we go whether or not the save worked
+				});
+			}
+		}
 //startup support -- 7/13/26 by DW
 	function simpleInits () { //7/13/26 by DW -- startup things that don't need to be waited for
 		startTurndown (); //7/22/26 by DW
@@ -652,6 +698,23 @@
 				storyGuid = getPermalinkUrl (params.id);
 				}
 			
+			checkReturnAddressParam (params); //12/8/26 by CC
+			const returnRec = getReturnRec ();
+			var idToEditForReturn = undefined, flNewPostForReturn = false;
+			if ((returnRec !== undefined) && (!returnRec.flEditorOpened) && globals.myRssNetwork.userIsSignedIn ()) {
+				if ((params.id === undefined) || (params.id === returnRec.id)) { //a url that names some other post is left alone
+					returnRec.flEditorOpened = true; //once per trip
+					saveReturnRec (returnRec);
+					if (returnRec.id === undefined) {
+						flNewPostForReturn = true;
+						}
+					else {
+						idToEditForReturn = returnRec.id;
+						storyGuid = getPermalinkUrl (returnRec.id); //after signing in the url has no id, the one we remembered stands in
+						}
+					}
+				}
+			
 			const chatOptions = {
 				whereToAppend: $(".divChatContainer"),
 				iconBar: leftColumnIcons, //5/20/26 by DW
@@ -668,9 +731,25 @@
 				profileName: params.screenname, //6/26/26 by DW
 				idLastMessageRead: appPrefs.idLastMessageRead, //6/27/26 by DW
 				itemSeenCallback: setLastMessageRead, //7/2/26 by DW -- #129: a post that's been on screen is read
+				storyLoadedCallback: function (theItem) { //12/8/26 by CC -- the story is on the screen; if an app sent us to edit it, open the editor
+					if (idToEditForReturn !== undefined) {
+						if (String (theItem.id) === String (idToEditForReturn)) {
+							idToEditForReturn = undefined;
+							globals.myChatUserInterface.editItem (theItem); //does nothing if the post isn't theirs
+							}
+						}
+					},
+				itemPublishedCallback: returnAfterPublish, //12/8/26 by CC
 				};
 			globals.myChatUserInterface = new chatUserInterface (chatOptions);
 			globals.myChatUserInterface.applyPrefs (); //5/19/26 by DW
+			if (flNewPostForReturn) { //12/8/26 by CC
+				globals.myChatUserInterface.editNewItem ();
+				}
+			if ((params.urlForReturn !== undefined) || (idToEditForReturn !== undefined)) { //12/8/26 by CC -- take the return address out of the address bar, so a reload doesn't start the trip over
+				const idForUrl = (idToEditForReturn !== undefined) ? idToEditForReturn : params.id;
+				history.replaceState ({}, "", (idForUrl === undefined) ? location.origin : location.origin + "?id=" + idForUrl);
+				}
 			if (getBoolean (params.linkblog)) { //10/28/26 by CC -- #218: a linkblogging tool sent us a page to post about
 				if (globals.myRssNetwork.userIsSignedIn ()) { //signed out, the link is ignored, wordland's way
 					globals.myChatUserInterface.editNewLinkblogItem (params);

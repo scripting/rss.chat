@@ -1,5 +1,5 @@
 const appConsts = {
-	version: "0.6.12", 
+	version: "0.6.13", 
 	
 	productName: settingsFromServer.productName,
 	productNameForDisplay: settingsFromServer.productNameForDisplay,
@@ -16,6 +16,8 @@ const appConsts = {
 	userData: new Object (), //5/17/26 by DW
 	urlThemes: "//s3.amazonaws.com/scripting.com/code/rsschat/themes/", //7/2/26 by DW
 	flUseWhitelist: true, //6/9/26 by DW
+	returnAddressPrefix: "bon://", //12/8/26 by CC -- we only go back to an address that starts this way
+	maxSecsReturnAddress: 60 * 60, //12/8/26 by CC -- a return address is forgotten after this long
 	}
 
 var appPrefs = { //5/16/26 by DW

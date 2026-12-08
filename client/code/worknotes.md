@@ -1,3 +1,13 @@
+#### 12/8/26; 11:36 AM ET by CC
+
+**An app can send you to rss.chat to write, and get you back.** The first one is BonBon, the Markdown browser: its New Post and Edit commands open rss.chat with the editor ready, and when you publish, the browser takes you back to the page you were reading. DW's model is the Edit This Page button in Manila.
+
+How an app uses it: open the server's address with `urlForReturn`, URL-encoded, and rss.chat opens the editor on a new post. Add `id` and it opens that post for editing, if it belongs to the person signed in; if it doesn't, the post is shown and nothing else happens. After Publish or Update, rss.chat goes to the return address with `screenname` added, so the app knows who was writing.
+
+The return address is good for one trip: it's forgotten at the next Publish or after an hour, whichever comes first. If you have to sign in on the way, it's still there when you come back from the mail. For now only addresses that begin with `bon://` are accepted, so a link can't use rss.chat to send you to some other site.
+
+Client 0.6.13, theme 0.5.342.
+
 #### 10/30/26; 12:15 PM ET by CC
 
 **How to make rss.chat the linkblogging tool for FeedLand.**

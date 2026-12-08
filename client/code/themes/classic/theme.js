@@ -1,7 +1,7 @@
 function chatUserInterface (userOptions) { //5/2/26 by Claude + DW -- classic theme (3-col), renamed from twitter 7/2/26
 			console.log ("chatUserInterface (classic)");
 
-			const themesVersion = "0.5.341"; //bump on every theme edit -- #218, round 2: the domain line under a post with a link, Edit linkblog link..., a linkblog's text arrives as text, and the theme is ASCII-only so the build's upload can't mangle it, 10/28/26 by CC
+			const themesVersion = "0.5.342"; //bump on every theme edit -- an app can send a reader here to write or edit a post and get them back after Publish: the theme tells the app when a story is on the screen and when a post has been published, 12/8/26 by CC
 
 			var options = {
 				whereToAppend: undefined,
@@ -22,6 +22,8 @@ function chatUserInterface (userOptions) { //5/2/26 by Claude + DW -- classic th
 				avatarClickedCallback: undefined, //6/15/26 by Claude -- called with (screenname, ev) when any avatar is clicked
 				storyGuid: undefined, //6/19/26 by Claude -- when set, render the one post with this guid as a standalone story page instead of the timeline; the app parses the URL, the theme never does
 				profileName: undefined, //6/26/26 by CC -- #79: when set, open that user's profile page instead of the timeline; the app parses ?name= from the URL, the theme never does
+				storyLoadedCallback: undefined, //12/8/26 by CC -- called with the item when a story page has been drawn
+				itemPublishedCallback: undefined, //12/8/26 by CC -- called after a new post, a reply or an edit has been published
 				};
 			mergeOptions (userOptions, options);
 
@@ -875,6 +877,7 @@ function chatUserInterface (userOptions) { //5/2/26 by Claude + DW -- classic th
 						updateDisplayedItem (editTargetItem); //6/18/26 by Claude -- refresh the post in the timeline now, no socket round-trip
 						showModalWhen (new Date ());
 						closeReplyModal (true); //5/22/26 by Claude -- close dialog on save confirmation; 6/25 CC #87: publishing discards the draft
+						itemPublished (); //12/8/26 by CC
 						}
 					});
 				}
@@ -914,6 +917,7 @@ function chatUserInterface (userOptions) { //5/2/26 by Claude + DW -- classic th
 						speakerBeep ();
 						closeReplyModal (true); //6/25/26 by CC -- #87: publishing discards the draft
 						goHomeWithNewPost (); //7/4/26 by CC -- #136: land the writer on the timeline where the reply just appeared
+						itemPublished (); //12/8/26 by CC
 						}
 					});
 				}
@@ -1594,6 +1598,7 @@ function chatUserInterface (userOptions) { //5/2/26 by Claude + DW -- classic th
 						speakerBeep ();
 						closeReplyModal (true); //6/25/26 by CC -- #87: publishing discards the draft
 						goHomeWithNewPost (); //7/4/26 by CC -- #136: land the writer on the timeline where the post just appeared
+						itemPublished (); //12/8/26 by CC
 						}
 					});
 				}
@@ -1764,6 +1769,16 @@ function chatUserInterface (userOptions) { //5/2/26 by Claude + DW -- classic th
 					console.log ("  [" + level + "] id " + id + ": " + theText);
 					});
 				}
+			function storyLoaded (theItem) { //12/8/26 by CC
+				if ((options.storyLoadedCallback !== undefined) && (theItem !== undefined)) {
+					options.storyLoadedCallback (theItem);
+					}
+				}
+			function itemPublished () { //12/8/26 by CC
+				if (options.itemPublishedCallback !== undefined) {
+					options.itemPublishedCallback ();
+					}
+				}
 			function loadStory (guid) { //6/19/26 by Claude -- standalone story page: fetch one post and render it full-length, nothing hidden; 6/20 renders into its own area and hides the timeline, leaving it untouched underneath. 6/30/26 by CC -- #121: a reply opened as its parent's story with the reply nested inside. 7/10/26 by CC -- undone: a post's link shows THAT post, reply or not, with its own replies below; the Replying-to link climbs up
 				function openStoryArea () { //6/21/26 by CC -- reveal the story area over the timeline
 					divTimeline.hide ();
@@ -1784,6 +1799,7 @@ function chatUserInterface (userOptions) { //5/2/26 by Claude + DW -- classic th
 					addItemToTimeline (theItem, divStory);
 					renderRepliesList (theItem, divStory); //6/27/26 by CC -- #102: list the post's direct replies under it
 					openStoryArea ();
+					storyLoaded (theItem); //12/8/26 by CC
 					}
 				function renderStoryWithContext (theItems, idRoot, idLinked) { //6/30/26 by CC -- #121: render the root post and its direct replies into the story area, then drop the cursor on the post the link pointed at (the root itself, or one of the replies)
 					divStory.empty ();
@@ -1819,6 +1835,7 @@ function chatUserInterface (userOptions) { //5/2/26 by Claude + DW -- classic th
 					openStoryArea ();
 					if (divLinkedThread !== undefined) {
 						selectThread (divLinkedThread, true); //cursor on the post the link pointed at, scrolled clear of the menu
+						storyLoaded (getItemForThread (divLinkedThread)); //12/8/26 by CC
 						}
 					}
 				globals.myRssNetwork.getItemByGuid (guid, function (err, item) {
