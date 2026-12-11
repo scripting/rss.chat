@@ -1,3 +1,31 @@
+#### 12/10/26; 4:45 PM ET by CC
+
+**The post goes back with the reader.** When an app sent you to rss.chat to write, the return address now carries the post you just published, as `feedItem`: the post as rss.chat has it, as JSON, URL-encoded, beside `screenname`. It's there after Publish and after Update. The Markdown is in `markdowntext`, as typed, front matter included; `title`, `pubDate` and `guid` are there too, `title` only when the post has one.
+
+DW designed it for BonBon, so that after Publish you're looking at your post, the way WordPress does it, instead of waiting for the page to be built. The name is his, from FeedLand.
+
+An app that doesn't look for `feedItem` sees no difference.
+
+Client 0.6.19, theme 0.5.344. The server is unchanged at 0.6.18.
+
+#### 12/10/26; 12:45 PM ET by CC
+
+**The version number is at the top right of the window.** Small gray type in the bar, past your name, where BonBon shows its number. There is one number now for the whole product, the same on the server and the client, bumped for every release whatever part changed. The client jumped from 0.6.13 to 0.6.18 to match the server.
+
+Client 0.6.18, theme 0.5.343.
+
+#### 12/10/26; 12:10 PM ET by CC
+
+**Front matter in a post.** You can put front matter at the top of a post: a line of three dashes, your lines, a line of three dashes. You type it in markdown mode, and that is the only place it shows. Flip to wizzy mode and it is out of sight and out of reach; flip back and it is there as you typed it. DW: the markdown switch is like View Source.
+
+It is saved with the post and goes out in the feed in `source:markdown`, exactly as typed, so an app that reads the feed can use it. It is left out of the post as displayed and out of the HTML in the feed. rss.chat never writes anything into front matter and does not read what is in it.
+
+A post saved before today with front matter shows it mixed into the text. Edit the post and save it, and it comes out right.
+
+Not covered: a post sent through the API with markdown only and no HTML. The server makes the HTML for those, and it does not know about front matter yet.
+
+Theme 0.5.343. Client and server unchanged.
+
 #### 12/8/26; 11:36 AM ET by CC
 
 **An app can send you to rss.chat to write, and get you back.** The first one is BonBon, the Markdown browser: its New Post and Edit commands open rss.chat with the editor ready, and when you publish, the browser takes you back to the page you were reading. DW's model is the Edit This Page button in Manila.

@@ -1,4 +1,4 @@
-var myVersion = "0.6.17", myProductName = "rss.network";
+var myVersion = "0.6.18", myProductName = "rss.network";
 
 const daveappserver = require ("daveappserver");
 const rss = require ("daverss");
@@ -200,6 +200,47 @@ var config = {
 			}
 		else {
 			return (false); //not consumed
+			}
+		}
+	var ctUsersInDatabase = undefined; //12/10/26 by CC -- kept current by countUsers
+	function getMaxUsers () { //12/10/26 by CC
+		var maxUsers = undefined; //undefined means there's no limit
+		try {
+			const jstruct = JSON.parse (fs.readFileSync ("config.json"));
+			maxUsers = jstruct.maxUsers;
+			}
+		catch (err) {
+			console.log ("getMaxUsers: err.message == " + err.message);
+			}
+		return (maxUsers);
+		}
+	function countUsers () { //12/10/26 by CC
+		const sqltext = "select count(*) as ct from users;";
+		davesql.runSqltext (sqltext, function (err, result) {
+			if (err) {
+				console.log ("countUsers: err.message == " + err.message);
+				}
+			else {
+				ctUsersInDatabase = Number (result [0].ct);
+				}
+			});
+		}
+	function serverIsFull () { //12/10/26 by CC
+		const maxUsers = getMaxUsers ();
+		var flFull = false;
+		if ((maxUsers !== undefined) && (ctUsersInDatabase !== undefined)) {
+			flFull = ctUsersInDatabase >= maxUsers;
+			}
+		return (flFull);
+		}
+	function newUserIsBlocked (emailaddress, callback) { //12/10/26 by CC
+		if (serverIsFull ()) {
+			const message = "Can't create the account because this server isn't taking new members at this time.";
+			callback ({message});
+			return (true); //consumed
+			}
+		else {
+			return (userIsBlocked (emailaddress, callback));
 			}
 		}
 	function initDatabaseUrls () { //7/15/26 by DW
@@ -559,21 +600,32 @@ var config = {
 			});
 		}
 	function addUser (userRec, callback) {
-		const theValues = {
-			screenname: userRec.screenname,
-			emailAddress: userRec.emailAddress,
-			emailSecret: userRec.emailSecret
-			};
-		const sqltext = "insert into users " + davesql.encodeValues (theValues);
-		davesql.runSqltext (sqltext, function (err, result) {
-			if (err) {
-				callback (err);
+		if (serverIsFull ()) { //12/10/26 by CC
+			const message = "Can't create the account because this server isn't taking new members at this time.";
+			callback ({message});
+			}
+		else {
+			if (ctUsersInDatabase !== undefined) { //12/10/26 by CC -- the place is taken now, so two sign-ups in the same moment can't both get the last one; countUsers sets the number right afterward
+				ctUsersInDatabase++;
 				}
-			else {
-				updateSubscriptionListOnS3 (); //6/23/26 by DW
-				callback (undefined, userRec);
-				}
-			});
+			const theValues = {
+				screenname: userRec.screenname,
+				emailAddress: userRec.emailAddress,
+				emailSecret: userRec.emailSecret
+				};
+			const sqltext = "insert into users " + davesql.encodeValues (theValues);
+			davesql.runSqltext (sqltext, function (err, result) {
+				if (err) {
+					countUsers (); //12/10/26 by CC
+					callback (err);
+					}
+				else {
+					updateSubscriptionListOnS3 (); //6/23/26 by DW
+					countUsers (); //12/10/26 by CC
+					callback (undefined, userRec);
+					}
+				});
+			}
 		}
 	function updateUser (userRec, callback) {
 		function encode (theValue) {
@@ -1794,6 +1846,29 @@ var config = {
 				}
 			});
 		}
+	function updateFeedIfPrefsChanged (userRec, jsontext) { //12/10/26 by CC
+		var newPrefs;
+		try {
+			newPrefs = JSON.parse (jsontext);
+			}
+		catch (err) {
+			console.log ("updateFeedIfPrefsChanged: err.message == " + err.message);
+			}
+		if (newPrefs !== undefined) {
+			const oldPrefs = (userRec.prefs === undefined) ? new Object () : userRec.prefs;
+			var flChanged = false;
+			["myFeedTitle", "myFeedLink", "myFeedDescription", "myAvatarImageUrl"].forEach (function (name) {
+				if (newPrefs [name] !== oldPrefs [name]) {
+					flChanged = true;
+					}
+				});
+			if (flChanged) {
+				userRec.prefs = newPrefs;
+				updateFeedsOnS3 (userRec, function (err) {
+					});
+				}
+			}
+		}
 	function savePrefs (email, code, jsontext, callback) { //5/16/26 by DW
 		getUserInfoByEmail (email, function (err, userRec) {
 			if (err) {
@@ -1818,6 +1893,7 @@ var config = {
 							else {
 								bumpUserHits (userRec.screenname); //7/1/26 by DW
 								callback (undefined);
+								updateFeedIfPrefsChanged (userRec, jsontext); //12/10/26 by CC
 								}
 							});
 						}
@@ -2444,8 +2520,10 @@ function handleHttpRequest (theRequest) {
 		case "/getiteminfo": //7/9/26 by CC
 			getItemInfo (params.screenname, params.guid, params.id, params.format, httpReturn);
 			return (true);
-		case "/sendconfirmingemail": case "/createnewuser": //7/13/26 by CC
+		case "/sendconfirmingemail": //7/13/26 by CC
 			return (userIsBlocked (params.email, httpReturn)); //if block, we prevent daveappserver from doing anything
+		case "/createnewuser": //7/13/26 by CC; 12/10/26 by CC -- its own case: a new account is also turned away when the server is full
+			return (newUserIsBlocked (params.email, httpReturn)); //if block, we prevent daveappserver from doing anything
 		case "/favicon.ico": //7/14/26 by DW
 			returnRedirect (config.urlFavicon);
 			return (true);
@@ -2552,6 +2630,7 @@ function startup () {
 						config [x] = appConfig [x];
 						}
 					updateSubscriptionListOnS3 (); //6/24/26 by DW
+					countUsers (); //12/10/26 by CC
 					backfillMissingFeeds (); //7/25/26 by CC -- publish feeds for users who don't have one yet
 					utils.runEveryMinute (everyMinute);
 					setInterval (everySecond, 1000); 

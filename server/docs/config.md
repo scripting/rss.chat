@@ -177,6 +177,12 @@ Optional. An array of email addresses allowed to sign in. Leave it out and anyon
 	]
 ```
 
+### maxUsers
+
+Optional. The most accounts the server will hold, in total. Leave it out and there's no limit -- that's the default. When the server is full, someone who tries to create an account is told it isn't taking new members at this time. People who already have accounts sign in as usual. To let more people in, raise the number; the server reads it each time, so no restart is needed.
+
+`"maxUsers": 25`
+
 ### note
 
 A free-text comment for whoever reads the file. Not used by the app. The convention is to say which install this is and where it runs.

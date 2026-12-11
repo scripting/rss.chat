@@ -1,7 +1,7 @@
 function chatUserInterface (userOptions) { //5/2/26 by Claude + DW -- classic theme (3-col), renamed from twitter 7/2/26
 			console.log ("chatUserInterface (classic)");
 
-			const themesVersion = "0.5.342"; //bump on every theme edit -- an app can send a reader here to write or edit a post and get them back after Publish: the theme tells the app when a story is on the screen and when a post has been published, 12/8/26 by CC
+			const themesVersion = "0.5.344"; //bump on every theme edit -- the app is handed the post that was just published, so it can send it back with the reader, 12/10/26 by CC. Was: front matter: the writer types it at the top of a post in markdown mode; it's saved with the markdown, and it isn't shown in wizzy mode or where the post is displayed, 12/10/26 by CC. Was:an app can send a reader here to write or edit a post and get them back after Publish: the theme tells the app when a story is on the screen and when a post has been published, 12/8/26 by CC
 
 			var options = {
 				whereToAppend: undefined,
@@ -117,6 +117,32 @@ function chatUserInterface (userOptions) { //5/2/26 by Claude + DW -- classic th
 			const inputReplyComposer = $('<div class="inputReplyComposer" contenteditable="true"></div>').attr ('data-placeholder', 'Write your reply');
 			const textareaMarkdown = $('<textarea class="textareaMarkdown"></textarea>'); //7/5/26 by CC -- #107: markdown mode edits in a real text box, wordland-style -- angle brackets and markdown syntax are just characters here
 			var mdSourceText = ""; //7/5/26 by CC -- #107: the markdown text is the one permanent document (the wordland model); the wizzy view is a rendering of it; the input handlers keep it current, so flipping modes never converts a conversion
+			function splitFrontMatter (theText) { //12/10/26 by CC -- front matter is the standard thing: a line of three dashes at the very top, the writer's lines, a line of three dashes. Only the writer puts it there, in markdown mode; we never write into it and never read what's inside. It stays in the markdown document; it's left out of the wizzy view and out of the html
+				var splitRec = {frontMatter: "", bodyText: (theText === undefined) ? "" : theText};
+				const theMatch = /^---[ \t]*\r?\n(?:[\s\S]*?\r?\n)?---[ \t]*(?:\r?\n|$)(?:[ \t]*\r?\n)*/.exec (splitRec.bodyText);
+				if (theMatch !== null) { //exec gives us null when there's no match
+					splitRec.frontMatter = theMatch [0]; //includes any blank lines after the closing dashes, so putting the two back together gives the text as typed
+					splitRec.bodyText = splitRec.bodyText.substr (theMatch [0].length);
+					}
+				return (splitRec);
+				}
+			function getFrontMatter (theText) {
+				return (splitFrontMatter (theText).frontMatter);
+				}
+			function getBodyMarkdown (theText) {
+				return (splitFrontMatter (theText).bodyText);
+				}
+			function joinFrontMatter (frontMatter, bodyText) { //the wizzy view only has the body; this puts the writer's front matter back on top
+				var theText = bodyText;
+				if ((frontMatter !== undefined) && (frontMatter.length > 0)) {
+					theText = frontMatter;
+					if (theText.charAt (theText.length - 1) !== "\n") {
+						theText += "\n";
+						}
+					theText += bodyText;
+					}
+				return (theText);
+				}
 			document.execCommand ("defaultParagraphSeparator", false, "p"); //5/26/26 by Claude -- Enter produces <p> not <div>, so paragraphs survive feedland's HTML strip
 			var flReplyParentShowing = false; //7/20/26 by CC -- #155: the wedge shows and hides the post being replied to; it starts hidden every time
 			var flReplyParentHasTitle = false; //assigned by openReplyModal
@@ -389,6 +415,12 @@ function chatUserInterface (userOptions) { //5/2/26 by Claude + DW -- classic th
 					return;
 					}
 				var theDraft = {text: theText, mode: currentEditorMode, title: currentTitle, link: currentLink, context: "new"}; //10/28/26 by CC -- #218: the link survives a reload with the draft
+				if (currentEditorMode === "wizzy") { //12/10/26 by CC -- a wizzy draft is html, which has no front matter in it, so it's saved alongside
+					const frontMatter = getFrontMatter (mdSourceText);
+					if (frontMatter.length > 0) {
+						theDraft.frontMatter = frontMatter;
+						}
+					}
 				if (editTargetItem !== undefined) {
 					theDraft.context = "edit";
 					theDraft.targetGuid = editTargetItem.guid;
@@ -493,8 +525,9 @@ function chatUserInterface (userOptions) { //5/2/26 by Claude + DW -- classic th
 				else {
 					mdSourceText = textareaMarkdown.val ();
 					setEditorMode ("wizzy");
-					if (mdSourceText.trim ().length > 0) {
-						inputReplyComposer.html (getHtmlFromMarkdown (mdSourceText));
+					const bodyMarkdown = getBodyMarkdown (mdSourceText); //12/10/26 by CC -- front matter isn't shown in the wizzy view
+					if (bodyMarkdown.trim ().length > 0) {
+						inputReplyComposer.html (getHtmlFromMarkdown (bodyMarkdown));
 						inputReplyComposer.addClass ("flUserTouched");
 						}
 					else {
@@ -538,7 +571,7 @@ function chatUserInterface (userOptions) { //5/2/26 by Claude + DW -- classic th
 				else {
 					setEditorMode ("wizzy");
 					inputReplyComposer.html (theDraft.text);
-					mdSourceText = getMarkdownFromHtml (theDraft.text);
+					mdSourceText = joinFrontMatter (theDraft.frontMatter, getMarkdownFromHtml (theDraft.text)); //12/10/26 by CC
 					}
 				inputReplyComposer.addClass ("flUserTouched");
 				updateModalCharCount ();
@@ -712,7 +745,7 @@ function chatUserInterface (userOptions) { //5/2/26 by Claude + DW -- classic th
 					else {
 						setEditorMode ("wizzy");
 						inputReplyComposer.html (savedDraft.text);
-						mdSourceText = getMarkdownFromHtml (savedDraft.text);
+						mdSourceText = joinFrontMatter (savedDraft.frontMatter, getMarkdownFromHtml (savedDraft.text)); //12/10/26 by CC
 						}
 					}
 				else {
@@ -797,6 +830,9 @@ function chatUserInterface (userOptions) { //5/2/26 by Claude + DW -- classic th
 				inputReplyComposer.addClass ("flUserTouched");
 				if ((typeof item.markdowntext === "string") && (item.markdowntext.length > 0)) { //7/5/26 by CC -- #107: the post's stored markdown is the document when we have it; otherwise derive it from the html once
 					mdSourceText = item.markdowntext;
+					if (getFrontMatter (mdSourceText).length > 0) { //12/10/26 by CC -- a post with front matter shows its body in the wizzy view, made from the markdown; a post saved before today has the front matter mixed into its html
+						inputReplyComposer.html (getHtmlFromMarkdown (getBodyMarkdown (mdSourceText)));
+						}
 					}
 				else {
 					mdSourceText = getMarkdownFromHtml (item.description || "");
@@ -876,8 +912,9 @@ function chatUserInterface (userOptions) { //5/2/26 by Claude + DW -- classic th
 						editTargetItem.markdowntext = markdownText;
 						updateDisplayedItem (editTargetItem); //6/18/26 by Claude -- refresh the post in the timeline now, no socket round-trip
 						showModalWhen (new Date ());
+						const publishedItem = editTargetItem; //12/10/26 by CC -- closing the dialog forgets which post was being edited
 						closeReplyModal (true); //5/22/26 by Claude -- close dialog on save confirmation; 6/25 CC #87: publishing discards the draft
-						itemPublished (); //12/8/26 by CC
+						itemPublished (publishedItem); //12/8/26 by CC
 						}
 					});
 				}
@@ -913,11 +950,11 @@ function chatUserInterface (userOptions) { //5/2/26 by Claude + DW -- classic th
 						alertDialog (err.message);
 						}
 					else if (data !== undefined && data.guid !== undefined) {
-						addMyPostToTimeline (data, undefined, htmlText, parentId); //6/18/26 by Claude -- show the reply now, no socket round-trip
+						addMyPostToTimeline (data, undefined, htmlText, parentId, markdownText); //6/18/26 by Claude -- show the reply now, no socket round-trip
 						speakerBeep ();
 						closeReplyModal (true); //6/25/26 by CC -- #87: publishing discards the draft
 						goHomeWithNewPost (); //7/4/26 by CC -- #136: land the writer on the timeline where the reply just appeared
-						itemPublished (); //12/8/26 by CC
+						itemPublished (getMyPublishedItem (data, undefined, htmlText, markdownText, parentId)); //12/8/26 by CC
 						}
 					});
 				}
@@ -1501,7 +1538,7 @@ function chatUserInterface (userOptions) { //5/2/26 by Claude + DW -- classic th
 					}
 				}
 
-			function addMyPostToTimeline (data, theTitle, htmlText, inReplyTo) { //6/18/26 by Claude -- show the user's own just-published post immediately, built from local identity; the socket copy that follows is deduped by guid in newItem
+			function addMyPostToTimeline (data, theTitle, htmlText, inReplyTo, markdownText) { //6/18/26 by Claude -- show the user's own just-published post immediately, built from local identity; the socket copy that follows is deduped by guid in newItem
 				if (data.guid !== undefined && itemsByGuid [data.guid] !== undefined) { //6/21/26 by CC -- the inline socket can show this post before the publish response returns (the response waits on the S3 feed write); don't add a second copy
 					return;
 					}
@@ -1515,6 +1552,7 @@ function chatUserInterface (userOptions) { //5/2/26 by Claude + DW -- classic th
 					title: theTitle,
 					link: data.link, //10/28/26 by CC -- #218
 					description: htmlText,
+					markdowntext: markdownText, //12/10/26 by CC -- the post keeps its markdown, front matter and all, so editing it before a reload starts from what was typed
 					pubDate: data.pubDate || new Date ().toISOString (),
 					imageUrl: appPrefs.myAvatarImageUrl,
 					feedLink: appPrefs.myFeedLink,
@@ -1594,11 +1632,11 @@ function chatUserInterface (userOptions) { //5/2/26 by Claude + DW -- classic th
 						alertDialog (err.message);
 						}
 					else if (data !== undefined && data.guid !== undefined) {
-						addMyPostToTimeline (data, postRec.title, htmlText, undefined); //6/18/26 by Claude -- show the post now, no socket round-trip
+						addMyPostToTimeline (data, postRec.title, htmlText, undefined, markdownText); //6/18/26 by Claude -- show the post now, no socket round-trip
 						speakerBeep ();
 						closeReplyModal (true); //6/25/26 by CC -- #87: publishing discards the draft
 						goHomeWithNewPost (); //7/4/26 by CC -- #136: land the writer on the timeline where the post just appeared
-						itemPublished (); //12/8/26 by CC
+						itemPublished (getMyPublishedItem (data, postRec.title, htmlText, markdownText, undefined)); //12/8/26 by CC
 						}
 					});
 				}
@@ -1774,10 +1812,32 @@ function chatUserInterface (userOptions) { //5/2/26 by Claude + DW -- classic th
 					options.storyLoadedCallback (theItem);
 					}
 				}
-			function itemPublished () { //12/8/26 by CC
+			function itemPublished (theItem) { //12/8/26 by CC; 12/10/26 by CC -- theItem is the post that was published, as the theme has it
 				if (options.itemPublishedCallback !== undefined) {
-					options.itemPublishedCallback ();
+					options.itemPublishedCallback (theItem);
 					}
+				}
+			function getMyPublishedItem (data, theTitle, htmlText, markdownText, inReplyTo) { //12/10/26 by CC -- the post we just published: the timeline's copy when it has one, otherwise made from what the server sent back
+				const entry = itemsByGuid [data.guid];
+				var theItem;
+				if (entry === undefined) {
+					theItem = {
+						id: data.id,
+						guid: data.guid,
+						title: theTitle,
+						link: data.link,
+						description: htmlText,
+						pubDate: data.pubDate || new Date ().toISOString (),
+						inReplyTo: inReplyTo
+						};
+					}
+				else {
+					theItem = entry.item;
+					}
+				if (theItem.markdowntext === undefined) { //the copy that came over the socket may not have it
+					theItem.markdowntext = markdownText;
+					}
+				return (theItem);
 				}
 			function loadStory (guid) { //6/19/26 by Claude -- standalone story page: fetch one post and render it full-length, nothing hidden; 6/20 renders into its own area and hides the timeline, leaving it untouched underneath. 6/30/26 by CC -- #121: a reply opened as its parent's story with the reply nested inside. 7/10/26 by CC -- undone: a post's link shows THAT post, reply or not, with its own replies below; the Replying-to link climbs up
 				function openStoryArea () { //6/21/26 by CC -- reveal the story area over the timeline
@@ -2277,7 +2337,7 @@ function chatUserInterface (userOptions) { //5/2/26 by Claude + DW -- classic th
 					flBodyChanged = (textareaMarkdown.val () !== editOriginalMd);
 					}
 				else {
-					flBodyChanged = (inputReplyComposer.html () !== editOriginalBody);
+					flBodyChanged = (inputReplyComposer.html () !== editOriginalBody) || (getFrontMatter (mdSourceText) !== getFrontMatter (editOriginalMd)); //12/10/26 by CC -- front matter added or changed in markdown mode is a change, though the wizzy view looks the same
 					}
 				const flTitleChanged = currentTitle !== editOriginalTitle;
 				const flLinkChanged = currentLink !== editOriginalLink; //10/28/26 by CC -- #218
@@ -2384,7 +2444,7 @@ function chatUserInterface (userOptions) { //5/2/26 by Claude + DW -- classic th
 				});
 			function getEditorData () { //6/10/26 by Claude -- the editor's current state, for the app's view-data command
 				const theData = {
-					description: (currentEditorMode === "markdown") ? getHtmlFromMarkdown (textareaMarkdown.val ()) : inputReplyComposer.html (), //7/5/26 by CC -- #107
+					description: (currentEditorMode === "markdown") ? getHtmlFromMarkdown (getBodyMarkdown (textareaMarkdown.val ())) : inputReplyComposer.html (), //7/5/26 by CC -- #107
 					markdowntext: (currentEditorMode === "markdown") ? textareaMarkdown.val () : mdSourceText,
 					title: currentTitle,
 					mode: currentEditorMode,
@@ -2423,7 +2483,7 @@ function chatUserInterface (userOptions) { //5/2/26 by Claude + DW -- classic th
 				var htmlText, markdownText;
 				if (currentEditorMode === "markdown") {
 					markdownText = textareaMarkdown.val (); //7/5/26 by CC -- #107: the text box holds the document
-					htmlText = getHtmlFromMarkdown (markdownText);
+					htmlText = getHtmlFromMarkdown (getBodyMarkdown (markdownText)); //12/10/26 by CC -- front matter stays in the markdown, out of the html
 					}
 				else {
 					htmlText = inputReplyComposer.html ();
@@ -2701,7 +2761,7 @@ function chatUserInterface (userOptions) { //5/2/26 by Claude + DW -- classic th
 				updateModalCharCount ();
 				}
 			inputReplyComposer.on ("input", function () {
-				mdSourceText = getMarkdownFromHtml (inputReplyComposer.html ()); //7/5/26 by CC -- #107: every wizzy edit updates the markdown document, wordland-style; an untouched render never does
+				mdSourceText = joinFrontMatter (getFrontMatter (mdSourceText), getMarkdownFromHtml (inputReplyComposer.html ())); //7/5/26 by CC -- #107: every wizzy edit updates the markdown document, wordland-style; an untouched render never does. 12/10/26 by CC -- the front matter the document had stays on top
 				editorContentChanged ();
 				});
 			textareaMarkdown.on ("input", function () {

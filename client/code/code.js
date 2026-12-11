@@ -654,12 +654,20 @@
 				});
 			}
 		}
-	function returnAfterPublish () { //the theme calls this after a post is published
+	function returnAfterPublish (theItem) { //the theme calls this after a post is published
 		const returnRec = getReturnRec ();
 		if (returnRec !== undefined) {
 			forgetReturnRec (); //the address is good for one trip
 			const separator = (stringContains (returnRec.urlForReturn, "?")) ? "&" : "?";
-			const urlToGoTo = returnRec.urlForReturn + separator + "screenname=" + encodeURIComponent (getScreenname ());
+			var urlToGoTo = returnRec.urlForReturn + separator + "screenname=" + encodeURIComponent (getScreenname ());
+			if (theItem !== undefined) { //12/10/26 by CC
+				try {
+					urlToGoTo += "&feedItem=" + encodeURIComponent (JSON.stringify (theItem));
+					}
+				catch (err) {
+					console.log ("returnAfterPublish: err.message == " + err.message);
+					}
+				}
 			flPrefsChanged = false;
 			savePrefs (function () { //the prefs say the draft was published; save them before we leave, or the editor reopens with it on the next visit
 				location.href = urlToGoTo; //we go whether or not the save worked
@@ -836,6 +844,7 @@ function startup () {
 	simpleInits (); //7/13/26 by DW
 	startPackages (function () {
 		
+		$(".divThemeVersion").text (appConsts.version); //12/10/26 by CC -- the one version number, top right in the bar
 		
 		updateForLogin ();
 		

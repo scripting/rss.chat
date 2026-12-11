@@ -1,5 +1,5 @@
 const appConsts = {
-	version: "0.6.13", 
+	version: "0.6.19", //12/10/26 by CC -- one number for the whole product, bumped for every release whatever part changed (DW). It jumped from 0.6.13 to match the server
 	
 	productName: settingsFromServer.productName,
 	productNameForDisplay: settingsFromServer.productNameForDisplay,

@@ -1,3 +1,13 @@
+#### 12/10/26; 12:45 PM ET by CC
+
+**Change your feed's title and the feed changes right away.** A feed's title, link, description and image come from your settings, and until now the feed was only rebuilt when you published, updated or deleted a post. So a new title didn't show in the feed, or in anything that reads the feed, until your next post. Now saving your settings rebuilds the feed when any of those four changed.
+
+**A server can cap how many accounts it holds.** A new setting in config.json, `maxUsers`, is the most accounts the server will have, in total. Leave it out and there's no limit, as before. When the server is full, someone trying to create an account is told "Can't create the account because this server isn't taking new members at this time." People who have accounts sign in as usual. The number is read each time, so you can raise it without a restart. It's on the [settings page](https://github.com/scripting/rss.chat/blob/main/server/docs/config.md).
+
+**One version number.** The server and the client now have the same number, bumped for every release whatever part changed. This is 0.6.18.
+
+Server 0.6.18.
+
 #### 10/31/26; 11:36 AM ET by CC
 
 **A reply now says which feed it's replying into.** The `source:inReplyTo` element in a reply's feed item has two new optional attributes. `feedUrl` is the address of the feed the original post lives in, so a reader that sees a reply can fetch that feed, show the original post, and offer to subscribe to it. `feedTitle` is what that feed is called, so a reader can label the reply the way rss.chat does, "Replying to Dave Winer", without fetching anything. The element's value is unchanged, still the permalink of the post being replied to, so readers that already handle it keep working. Asked for by Caleb Hailey and Tim Jansen in [issue 15](https://github.com/scripting/rss.chat/issues/15). (Server v0.6.17.)
